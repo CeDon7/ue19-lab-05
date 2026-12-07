@@ -1,0 +1,49 @@
+name: Construction de l'image docker
+
+# Étape 2 : déclencheur → à chaque push sur main
+on:
+  push:
+    branches:
+      - main
+
+# Variables réutilisées plus bas
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  build-and-push:
+    # Étape 3 : machine virtuelle + permissions minimales du GITHUB_TOKEN
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      # Étape 4 : copier le code du repo sur le runner 
+      - name: Récupération du code
+        uses: actions/checkout@v6
+
+      # Étape 5 : se connecter au registre ghcr.io avec le jeton temporaire
+      - name: Connexion au registre GitHub Packages
+        uses: docker/login-action@65b78e6e13532edd9afa3aa52ac7964289d1a9c1
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Étape 6 : calculer le nom complet et les tags de l'image
+      - name: Préparation des tags et labels
+        id: meta
+        uses: docker/metadata-action@9ec57ed1fcdbf14dcef7dfbe97b2010124a938b7
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+
+      # Étape 7 : docker build + docker push
+      - name: Construction et publication de l'image
+        uses: docker/build-push-action@f2a1d5e99d037542a71f64918e516c093c6f3fc4
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
